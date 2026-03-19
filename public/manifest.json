@@ -1,0 +1,11 @@
+{
+  "name": "Volleyball Subs",
+  "short_name": "VB Subs",
+  "start_url": "/volleyball-subs/",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#111827",
+  "icons": [
+    { "src": "/volleyball-subs/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
