@@ -2,7 +2,7 @@ import { useDroppable } from "@dnd-kit/core";
 import type { Player } from "../types";
 import { DraggablePlayer } from "./DraggablePlayer";
 
-export function Bench({ players }: { players: Player[] }) {
+export function Bench({ players, playedIds }: { players: Player[]; playedIds: Set<string> }) {
   const { setNodeRef, isOver } = useDroppable({ id: "bench", data: { type: "bench" } });
 
   return (
@@ -12,7 +12,7 @@ export function Bench({ players }: { players: Player[] }) {
     >
       {players.length === 0 && <span className="text-gray-500 text-sm">Drag players here</span>}
       {players.map((p) => (
-        <DraggablePlayer key={p.id} player={p} />
+        <DraggablePlayer key={p.id} player={p} hasPlayed={playedIds.has(p.id)} />
       ))}
     </div>
   );

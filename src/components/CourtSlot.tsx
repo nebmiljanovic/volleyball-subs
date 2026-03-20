@@ -14,7 +14,7 @@ export function CourtSlot({ index, player }: { index: number; player: Player | n
         P{index}{index === 1 ? " Serve" : ""}
       </span>
       {player ? (
-        <DraggablePlayer player={player} />
+        <DraggablePlayer player={player} hasPlayed />
       ) : (
         <span className="text-xs text-gray-500">—</span>
       )}

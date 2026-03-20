@@ -15,6 +15,7 @@ function App() {
   const [newNumber, setNewNumber] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [playedIds, setPlayedIds] = useState<Set<string>>(new Set());
   const startingLineup = useRef<{ court: CourtPositions; bench: Player[] }>({ court: [...EMPTY_COURT], bench: [] });
 
   const sensors = useSensors(
@@ -36,6 +37,7 @@ function App() {
     setSubs([]);
     setError("");
     setSaved(true);
+    setPlayedIds(new Set(court.filter((p): p is Player => p !== null).map((p) => p.id)));
   };
 
   const resetLineup = () => {
@@ -52,6 +54,7 @@ function App() {
     setSubs([]);
     setError("");
     setSaved(false);
+    setPlayedIds(new Set());
     startingLineup.current = { court: [...EMPTY_COURT], bench: allPlayers };
   };
 
@@ -119,6 +122,7 @@ function App() {
         });
         setBench((b) => [...b, displaced]);
         setSubs((s) => [...s, { playerIn: player, playerOut: displaced, position: targetIdx }]);
+        setPlayedIds((s) => new Set(s).add(player.id));
       } else if (fromBench && !displaced) {
         // Dropping onto empty slot — no sub tracking needed
         setBench((b) => b.filter((p) => p.id !== player.id));
@@ -127,6 +131,7 @@ function App() {
           next[targetIdx] = player;
           return next;
         });
+        setPlayedIds((s) => new Set(s).add(player.id));
       }
     } else if (over.id === "bench") {
       const fromCourtIdx = court.findIndex((p) => p?.id === player.id);
@@ -204,7 +209,7 @@ function App() {
         </div>
 
         <div className="mb-2 text-sm text-gray-400">Bench</div>
-        <Bench players={bench} />
+        <Bench players={bench} playedIds={playedIds} />
         <TrashZone />
       </DndContext>
 
