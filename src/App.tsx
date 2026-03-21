@@ -5,6 +5,7 @@ import type { Player, CourtPositions, Sub } from "./types";
 import { CourtSlot } from "./components/CourtSlot";
 import { Bench } from "./components/Bench";
 import { TrashZone } from "./components/TrashZone";
+import { buildChains } from "./chains";
 
 const EMPTY_COURT: CourtPositions = [null, null, null, null, null, null, null];
 
@@ -16,6 +17,7 @@ function App() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [playedIds, setPlayedIds] = useState<Set<string>>(new Set());
+  const [showHelp, setShowHelp] = useState(false);
   const startingLineup = useRef<{ court: CourtPositions; bench: Player[] }>({ court: [...EMPTY_COURT], bench: [] });
 
   const sensors = useSensors(
@@ -40,13 +42,6 @@ function App() {
     setPlayedIds(new Set(court.filter((p): p is Player => p !== null).map((p) => p.id)));
   };
 
-  const resetLineup = () => {
-    setCourt([...startingLineup.current.court]);
-    setBench([...startingLineup.current.bench]);
-    setSubs([]);
-    setError("");
-  };
-
   const newGame = () => {
     const allPlayers = [...bench, ...court.filter((p): p is Player => p !== null)];
     setCourt([...EMPTY_COURT]);
@@ -56,6 +51,25 @@ function App() {
     setSaved(false);
     setPlayedIds(new Set());
     startingLineup.current = { court: [...EMPTY_COURT], bench: allPlayers };
+  };
+
+  const startGame = () => {
+    if (!saved) return;
+    const starterIds = new Set(
+      startingLineup.current.court.filter((p): p is Player => p !== null).map((p) => p.id)
+    );
+    // Collect all players from court and bench
+    const allPlayers = [...court.filter((p): p is Player => p !== null), ...bench];
+    const starters = allPlayers.filter((p) => starterIds.has(p.id));
+    const nonStarters = allPlayers.filter((p) => !starterIds.has(p.id));
+    // Restore starters to their saved positions
+    const newCourt: CourtPositions = startingLineup.current.court.map((saved) =>
+      saved ? starters.find((p) => p.id === saved.id) ?? null : null
+    );
+    setCourt(newCourt);
+    setBench(nonStarters);
+    setPlayedIds(starterIds);
+    setError("");
   };
 
   const rotate = () => {
@@ -94,22 +108,25 @@ function App() {
           return next;
         });
       } else if (fromBench && displaced) {
-        // Check sub rule: player can only return for someone in their sub chain
-        const prevSub = subs.find((s) => s.playerOut.id === player.id);
-        if (prevSub) {
-          // Build the chain this player belongs to
-          const chains: string[][] = [];
-          for (const sub of subs) {
-            const chain = chains.find((c) => c[c.length - 1] === sub.playerOut.id);
-            if (chain) {
-              chain.push(sub.playerIn.id);
-            } else {
-              chains.push([sub.playerOut.id, sub.playerIn.id]);
-            }
-          }
-          const myChain = chains.find((c) => c.includes(player.id));
-          if (myChain && !myChain.includes(displaced.id)) {
-            setError(`#${player.number} can only sub back in for a player in their chain`);
+        // Build chains from all subs
+        const chains = buildChains(subs).map((c) => c.ids);
+
+        // Check sub rule:
+        // - If the bench player is in a chain, they can only replace someone in that chain
+        // - If the court player is in a chain, they can be replaced by someone in that chain
+        //   OR by an unchained player (extending the chain) if they're at the end of the chain
+        const playerChain = chains.find((c) => c.includes(player.id));
+        const displacedChain = chains.find((c) => c.includes(displaced.id));
+        if (playerChain && !playerChain.includes(displaced.id)) {
+          setError(`#${player.number} can only sub in for a player in their chain`);
+          return;
+        }
+        if (displacedChain && !displacedChain.includes(player.id)) {
+          // Allow unchained player to extend the chain at either end
+          const isEnd = displacedChain[displacedChain.length - 1] === displaced.id
+            || displacedChain[0] === displaced.id;
+          if (!isEnd || playerChain) {
+            setError(`#${displaced.number} can only be replaced by a player in their chain`);
             return;
           }
         }
@@ -149,10 +166,27 @@ function App() {
     <div className="min-h-screen bg-gray-900 text-white p-4 max-w-md mx-auto">
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-xl font-bold">🏐 Volleyball Subs</h1>
-        <button onClick={newGame} className="px-3 py-1.5 bg-purple-700 rounded font-semibold text-sm active:bg-purple-800">
-          🆕 New Game
-        </button>
+        <div className="flex gap-2">
+          <button onClick={() => setShowHelp(!showHelp)} className="w-8 h-8 rounded-full bg-gray-700 text-sm font-bold active:bg-gray-600">?</button>
+          <button onClick={newGame} className="px-3 py-1.5 bg-purple-700 rounded font-semibold text-sm active:bg-purple-800">
+            🆕 New Game
+          </button>
+        </div>
       </div>
+
+      {showHelp && (
+        <div className="mb-4 p-3 bg-gray-800 rounded-lg text-sm leading-relaxed">
+          <ol className="list-decimal list-inside space-y-1">
+            <li>Add players to your roster</li>
+            <li>Drag players from bench onto the court to set the starting line-up</li>
+            <li>Once ready, press <b>Save Starters</b></li>
+            <li>Optionally pre-plan any substitutions before the game starts by dragging players from the bench onto the court for a player to replace later</li>
+            <li>Press <b>Start</b> to bring back saved starters</li>
+            <li>Press <b>Rotate</b> as the game moves on</li>
+            <li>Drag players off the bench to replace a player on the court</li>
+          </ol>
+        </div>
+      )}
 
       <div className="flex gap-2 mb-4">
         <input
@@ -200,11 +234,11 @@ function App() {
             🔄 Rotate
           </button>
           <button onClick={saveLineup} className="py-3 px-4 bg-green-700 rounded-lg font-bold active:bg-green-800">
-            💾 Save
+            💾 Save Starters
           </button>
           {saved && <span className="flex items-center text-green-400 text-lg" title="Lineup saved">✅</span>}
-          <button onClick={resetLineup} className="py-3 px-4 bg-red-700 rounded-lg font-bold active:bg-red-800">
-            ↩ Reset
+          <button onClick={startGame} className="py-3 px-4 bg-teal-700 rounded-lg font-bold active:bg-teal-800">
+            ▶️ Start
           </button>
         </div>
 
@@ -214,26 +248,14 @@ function App() {
       </DndContext>
 
       {subs.length > 0 && (() => {
-        // Build chains: each sub appends to an existing chain or starts a new one
-        const chains: string[][] = [];
-        for (const sub of subs) {
-          const outNum = sub.playerOut.number;
-          const inNum = sub.playerIn.number;
-          // Find chain that ends with the player being replaced
-          const chain = chains.find((c) => c[c.length - 1] === outNum);
-          if (chain) {
-            chain.push(inNum);
-          } else {
-            chains.push([outNum, inNum]);
-          }
-        }
+        const chains = buildChains(subs);
         return (
           <div className="mt-4">
             <div className="text-sm text-gray-400 mb-2">Substitutions</div>
             <div className="flex flex-col gap-1">
               {chains.map((chain, i) => (
                 <div key={i} className="text-sm bg-gray-800 rounded px-3 py-1.5">
-                  {chain.map((n) => `#${n}`).join(" ↔ ")}
+                  {chain.numbers.map((n) => `#${n}`).join(" ↔ ")}
                 </div>
               ))}
             </div>

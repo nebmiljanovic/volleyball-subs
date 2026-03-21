@@ -17,7 +17,7 @@ export function DraggablePlayer({ player, hasPlayed }: { player: Player; hasPlay
       {...listeners}
       {...attributes}
       style={style}
-      className={`w-12 h-12 rounded-full ${bg} text-white flex items-center justify-center text-lg font-bold touch-none select-none cursor-grab active:cursor-grabbing ${isDragging ? "opacity-50 z-50" : ""}`}
+      className={`w-14 h-14 rounded-full ${bg} text-white flex items-center justify-center text-xl font-bold touch-none select-none cursor-grab active:cursor-grabbing ${isDragging ? "opacity-50 z-50" : ""}`}
     >
       {player.number}
     </div>
